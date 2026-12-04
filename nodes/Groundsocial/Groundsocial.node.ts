@@ -18,8 +18,11 @@ import {
 import { endpointFields, endpointOperations } from './descriptions/EndpointDescription';
 import { redditFields, redditOperations } from './descriptions/RedditDescription';
 import { webFields, webOperations } from './descriptions/WebDescription';
-import { xFields, xOperations } from './descriptions/XDescription';
-import { youtubeFields, youtubeOperations } from './descriptions/YoutubeDescription';
+import {
+	findPlatformOperation,
+	platformProperties,
+	resultsOf,
+} from './descriptions/PlatformDescription';
 
 const BASE_URL = 'https://api.groundsocial.dev';
 
@@ -129,7 +132,14 @@ export class Groundsocial implements INodeType {
 				noDataExpression: true,
 				options: [
 					{ name: 'Any Endpoint', value: 'endpoint' },
+					{ name: 'Instagram', value: 'instagram' },
+					{ name: 'LinkedIn', value: 'linkedin' },
+					{ name: 'Meta Ad Library', value: 'metaAdLibrary' },
 					{ name: 'Reddit', value: 'reddit' },
+					// Threads is the product's name, not a plural
+					// eslint-disable-next-line n8n-nodes-base/node-param-resource-with-plural-option
+					{ name: 'Threads', value: 'threads' },
+					{ name: 'TikTok', value: 'tiktok' },
 					{ name: 'Web', value: 'web' },
 					{ name: 'X', value: 'x' },
 					{ name: 'YouTube', value: 'youtube' },
@@ -142,10 +152,7 @@ export class Groundsocial implements INodeType {
 			...redditFields,
 			...webOperations,
 			...webFields,
-			...xOperations,
-			...xFields,
-			...youtubeOperations,
-			...youtubeFields,
+			...platformProperties(),
 		],
 	};
 
@@ -170,7 +177,7 @@ export class Groundsocial implements INodeType {
 								: ''
 						}`,
 						value: endpoint.id,
-						url: `https://groundsocial.dev/docs/api/${endpoint.id.replace(/[._]/g, "-")}`,
+						url: `https://groundsocial.dev/docs/api/${endpoint.id.replace(/[._]/g, '-')}`,
 					}));
 				return { results };
 			},
@@ -180,7 +187,7 @@ export class Groundsocial implements INodeType {
 	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
 		// Programmatic style: "Any Endpoint" resolves the endpoint's method and path at run time
 		// (path inputs filled in, GET inputs as query, POST inputs as body), which declarative
-		// routing can't express for ~590 endpoints.
+		// routing can't express for 600+ endpoints.
 		const items = this.getInputData();
 		const returnData: INodeExecutionData[] = [];
 		let catalog: Map<string, EndpointSummary> | undefined;
@@ -224,8 +231,23 @@ export class Groundsocial implements INodeType {
 			const operation = this.getNodeParameter('operation', i) as string;
 			try {
 				let data: unknown;
+				const platformOperation = findPlatformOperation(resource, operation);
 
-				if (resource === 'endpoint' && operation === 'call') {
+				if (platformOperation) {
+					const input: IDataObject = {};
+					for (const field of platformOperation.required) {
+						input[field.param] = (this.getNodeParameter(field.name, i) as string).trim();
+					}
+					const options = this.getNodeParameter('options', i, {}) as IDataObject;
+					for (const field of platformOperation.optional ?? []) {
+						if (options[field.name] !== undefined) input[field.param] = options[field.name];
+					}
+					const response = await callEndpoint(platformOperation.endpoint, input);
+					data =
+						platformOperation.list && this.getNodeParameter('simplify', i, true)
+							? (resultsOf(response) ?? response)
+							: response;
+				} else if (resource === 'endpoint' && operation === 'call') {
 					const endpointId = this.getNodeParameter('endpoint', i, '', {
 						extractValue: true,
 					}) as string;
@@ -268,16 +290,6 @@ export class Groundsocial implements INodeType {
 					data = this.getNodeParameter('simplify', i, true)
 						? (response.data?.children ?? []).map((child) => child.data)
 						: response;
-				} else if (resource === 'youtube' && operation === 'getTranscript') {
-					const language = this.getNodeParameter('language', i, '') as string;
-					data = await callEndpoint('youtube.video.transcript', {
-						id: this.getNodeParameter('videoId', i) as string,
-						...(language ? { language } : {}),
-					});
-				} else if (resource === 'x' && operation === 'getUser') {
-					data = await callEndpoint('x.user.get', {
-						username: (this.getNodeParameter('username', i) as string).replace(/^@/, ''),
-					});
 				} else if (resource === 'web' && operation === 'scrape') {
 					data = await callEndpoint('web.scrape.get', {
 						url: this.getNodeParameter('url', i) as string,

@@ -18,12 +18,21 @@ install `n8n-nodes-groundsocial`.
 
 | Resource | Operation | Credits |
 |---|---|---|
-| Any Endpoint | **Call**: pick any of the ~590 endpoints from a searchable list (or type its id) and pass its parameters as JSON | per endpoint |
+| Any Endpoint | **Call**: pick any of the 600+ endpoints from a searchable list (or type its id) and pass its parameters as JSON | per endpoint |
 | Any Endpoint | **Find Endpoints**: describe a task in plain words, get the matching endpoints and their inputs | free |
+| Instagram | Get Profile, Get User Posts, Get User Reels, Get Post, Get Post Comments | 1–2 |
+| LinkedIn | Get Profile, Get Company, Get Company Posts | 5 |
+| Meta Ad Library | Search Ads, Get Advertiser Ads (filter by country, status, media type) | 2 |
 | Reddit | Search Posts, Get Subreddit Posts (one item per post, or the raw Listing) | 2 / 1 |
-| YouTube | Get Transcript | 2 |
-| X | Get User | 1 |
+| Threads | Get User Posts, Search Posts | 1 |
+| TikTok | Get Profile, Get User Videos, Search Videos, Get Video Comments, Get Transcript | 1 |
 | Web | Scrape Page (clean Markdown), Google Search | 1 |
+| X | Get User, Get User Posts, Get Post | 1 |
+| YouTube | Get Transcript, Get Video, Get Video Comments, Get Channel, Get Channel Videos, Search | 1–2 |
+
+Operations that return a page of results (posts, videos, comments, ads) output one item per result. Turn off
+**Simplify** to get the raw page instead, which includes the cursor for the next page; pass it back in
+**Options → Cursor**. Every input that takes an ID also takes the URL you'd copy from the browser.
 
 Call works for every platform. Path inputs are filled in for you, other inputs go in the query string for GET
 endpoints and in the JSON body for POST endpoints. Each endpoint's inputs are listed at
